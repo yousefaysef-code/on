@@ -1,0 +1,40 @@
+name: Build SADAD APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find project (unzip if needed)
+        id: proj
+        run: |
+          find_proj() { find . -maxdepth 5 -name 'settings.gradle*' -not -path './.git/*' | head -n1; }
+          f=$(find_proj)
+          if [ -z "$f" ]; then
+            find . -maxdepth 2 -iname '*.zip' -not -path './.git/*' -print0 | while IFS= read -r -d '' z; do
+              echo "Unzipping: $z"; unzip -q -o "$z" -d _unzipped_project
+            done
+            f=$(find_proj)
+          fi
+          [ -z "$f" ] && { echo "No Gradle project found"; find . -maxdepth 3 -not -path './.git/*'; exit 1; }
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.9 }
+
+      - name: Build
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SADAD-debug-apk
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/*.apk
