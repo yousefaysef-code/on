@@ -32,7 +32,20 @@ jobs:
 
       - name: Build
         working-directory: ${{ steps.proj.outputs.dir }}
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon 2>&1 | tee build.log
+
+      - name: Show build errors in Summary
+        if: failure()
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
+          {
+            echo "## Build errors"
+            echo '```'
+            grep -E -A3 '^e: |What went wrong' build.log 2>/dev/null | head -150
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
